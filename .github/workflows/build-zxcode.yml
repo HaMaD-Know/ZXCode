@@ -1,0 +1,165 @@
+name: Build ZXCode Unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Test & Build Unsigned ARM64 IPA
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout ZXCode
+        uses: actions/checkout@v4
+
+      - name: Inspect Xcode & Swift Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          xcodebuild -showsdks
+
+      - name: Install XcodeGen & Generate Project
+        run: |
+          brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+          ls -la ZXCode.xcodeproj
+
+      - name: Cache SwiftPM
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/org.swift.swiftpm
+            ZXCode.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+          key: ${{ runner.os }}-spm-${{ hashFiles('project.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: Resolve Swift Package Dependencies
+        run: |
+          mkdir -p build-logs artifacts
+          xcodebuild -resolvePackageDependencies \
+            -project ZXCode.xcodeproj \
+            -scheme ZXCode | tee build-logs/resolve.log
+
+      - name: Run Automated Tests on iPad Simulator
+        run: |
+          SIM_UDID=$(python3 -c '
+          import json, subprocess
+          data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))
+          candidates = []
+          for runtime, devs in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if "iPad" in d.get("name", "") and d.get("isAvailable"):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          candidates.sort(reverse=True)
+          print(candidates[0][2] if candidates else "")
+          ')
+          echo "Selected iPad Simulator UDID: $SIM_UDID"
+          test -n "$SIM_UDID"
+          set -o pipefail
+          xcodebuild test \
+            -project ZXCode.xcodeproj \
+            -scheme ZXCode \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" | tee build-logs/test.log
+
+      - name: Build Unsigned ARM64 iPadOS Archive
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project ZXCode.xcodeproj \
+            -scheme ZXCode \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/ZXCode.xcarchive" \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ENABLE_BITCODE=NO | tee build-logs/archive.log
+
+      - name: Package & Strictly Verify Unsigned IPA
+        run: |
+          APP_PATH="$RUNNER_TEMP/ZXCode.xcarchive/Products/Applications/ZXCode.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/ZXCode"
+          test -f "$APP_PATH/Info.plist"
+
+          STAGE="$RUNNER_TEMP/ipa_stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP_PATH" "$STAGE/Payload/ZXCode.app"
+
+          IPA_OUT="$GITHUB_WORKSPACE/artifacts/ZXCode-Unsigned.ipa"
+          rm -f "$IPA_OUT"
+          (cd "$STAGE" && zip -r -y "$IPA_OUT" Payload)
+
+          # Strict Verification Pass
+          unzip -t "$IPA_OUT" > build-logs/unzip-test.log
+          VERIFY_DIR="$RUNNER_TEMP/ipa_verify"
+          rm -rf "$VERIFY_DIR"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA_OUT" -d "$VERIFY_DIR"
+
+          VER_APP="$VERIFY_DIR/Payload/ZXCode.app"
+          test -d "$VER_APP"
+          test -f "$VER_APP/ZXCode"
+          test -f "$VER_APP/Info.plist"
+          plutil -lint "$VER_APP/Info.plist"
+
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$VER_APP/Info.plist")
+          echo "CFBundleIdentifier=$BUNDLE_ID"
+          test "$BUNDLE_ID" = "com.zxcode.ide"
+
+          FAMILIES=$(/usr/libexec/PlistBuddy -c "Print :UIDeviceFamily" "$VER_APP/Info.plist")
+          echo "UIDeviceFamily=$FAMILIES"
+          echo "$FAMILIES" | grep -q "2"
+
+          FILE_INFO=$(file "$VER_APP/ZXCode")
+          echo "Mach-O file info: $FILE_INFO"
+          echo "$FILE_INFO" | grep -q "arm64"
+
+          if [ -d "$VER_APP/_CodeSignature" ]; then
+            echo "ERROR: Unexpected _CodeSignature directory found in unsigned IPA!"
+            exit 1
+          fi
+
+          (cd artifacts && shasum -a 256 ZXCode-Unsigned.ipa > ZXCode-Unsigned.ipa.sha256)
+          IPA_SIZE=$(stat -f%z "$IPA_OUT")
+
+          cat <<EOF > artifacts/verification-report.txt
+          ZXCode Unsigned IPA Verification Report
+          =======================================
+          Artifact: ZXCode-Unsigned.ipa
+          Size: $IPA_SIZE bytes
+          SHA-256: $(cat artifacts/ZXCode-Unsigned.ipa.sha256)
+          CFBundleIdentifier: $BUNDLE_ID
+          Mach-O Binary: $FILE_INFO
+          Code Signature: Unsigned (_CodeSignature absent, CODE_SIGNING_ALLOWED=NO)
+          Status: VERIFIED
+          EOF
+          cat artifacts/verification-report.txt
+
+      - name: Upload Unsigned IPA, Checksums, Report & Build Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZXCode-Unsigned-IPA
+          path: |
+            artifacts/ZXCode-Unsigned.ipa
+            artifacts/ZXCode-Unsigned.ipa.sha256
+            artifacts/verification-report.txt
+            build-logs/
+          retention-days: 30

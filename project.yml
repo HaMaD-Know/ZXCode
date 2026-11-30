@@ -1,0 +1,77 @@
+name: ZXCode
+options:
+  bundleIdPrefix: com.zxcode
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: "0.9.21"
+  WasmKit:
+    url: https://github.com/swiftwasm/WasmKit.git
+    from: "0.5.0"
+  SwiftGitX:
+    url: https://github.com/ibrahimcetin/SwiftGitX.git
+    from: "0.4.0"
+
+targets:
+  ZXCode:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZXCode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zxcode.ide
+        PRODUCT_NAME: ZXCode
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        TARGETED_DEVICE_FAMILY: "2"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        INFOPLIST_FILE: ZXCode/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SUPPORTS_MACCATALYST: NO
+    dependencies:
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - package: WasmKit
+        product: WasmKit
+      - package: WasmKit
+        product: WasmKitWASI
+      - package: WasmKit
+        product: WASI
+      - package: WasmKit
+        product: WAT
+      - package: SwiftGitX
+        product: SwiftGitX
+
+  ZXCodeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: ZXCodeTests
+    dependencies:
+      - target: ZXCode
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        TARGETED_DEVICE_FAMILY: "2"
+        IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  ZXCode:
+    build:
+      targets:
+        ZXCode: all
+    test:
+      targets:
+        - ZXCodeTests

@@ -1,0 +1,19 @@
+# Xcode & Swift
+.DS_Store
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+xcuserdata/
+DerivedData/
+.build/
+.swiftpm/
+build/
+dist/
+artifacts/
+build-logs/
+ZXCode.xcodeproj/
+
+# Secrets & local configs
+*.p12
+*.mobileprovision
+*.cer
+.env

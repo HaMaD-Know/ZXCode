@@ -1,0 +1,11 @@
+# Compiler & Runtime Compatibility Matrix
+
+| Module | Languages | Backend / Technology | ARM64 | iPadOS Compatible | JIT-Free | License | Capabilities & Honest Scope |
+|---|---|---|---|---|---|---|---|
+| `WasmCompilerModule` | `.wat`, `.wasm` | **WasmKit 0.5.0** (`WasmKit`, `WAT`, `WASI`) | Yes | Yes (iOS 18+) | Yes | Apache-2.0 | Full WAT assembly -> binary `.wasm` validation + WASI Preview 1 execution with fuel metering & workspace preopen. |
+| `CCompilerModule` | `.c`, `.h` | Self-contained C99 -> WASI `.wasm` Compiler | Yes | Yes | Yes | MIT (ZXCode) | Real preprocessor (`#define`, `#include`), lexer, parser, type checker, LEB128 `.wasm` emitter + WasmKit execution (`printf`, `puts`, loops, arrays, recursion). External C libraries/POSIX syscalls unsupported. |
+| `CppCompilerModule` | `.cpp`, `.cc`, `.hpp` | Pure-Swift C++ Subset Frontend & Runtime | Yes | Yes | Yes | MIT (ZXCode) | Real tokenizer, parser, diagnostics, `std::cout`, `std::string`, `std::vector`, classes, methods, loops, recursion. Full C++20 STL/templates/native Clang Mach-O unsupported. |
+| `JavaScriptEngineModule` | `.js`, `.mjs`, `.ts` | Apple **JavaScriptCore** + TS Transpiler | Yes | Yes (System) | Yes (System) | System Framework | Native ECMAScript execution with `console.*` capture, exception line/col diagnostics, stack traces, and TypeScript type stripping. Node.js native C++ addons unsupported. |
+| `PythonRuntimeModule` | `.py` | Pure-Swift Python 3 Lexer/AST/VM | Yes | Yes | Yes | MIT (ZXCode) | Indentation-aware parser, classes, closures, comprehensions, `try/except`, local imports, `math`/`json`/`re`/`random`, plus live **DebuggerHook** breakpoints & variable inspection. C-extensions (e.g., NumPy) unsupported. |
+| `SwiftAnalyzerModule` | `.swift`, `.m`, `.mm` | Swift/Obj-C Structural & Syntax Analyzer | Yes | Yes | Yes | MIT (ZXCode) | Balanced delimiter validation, declaration & SwiftUI `View` checks, symbol extraction, and honest Apple iOS SDK linking boundary diagnostics. |
+| `DiagnosticsEngine` | All 15+ languages | Shared Diagnostic & Highlighting Pipeline | Yes | Yes | Yes | MIT (ZXCode) | Aggregates compiler, analyzer, and `Info.plist` diagnostics with `file:line:col` navigation into Issue Navigator & Editor underlines. |
