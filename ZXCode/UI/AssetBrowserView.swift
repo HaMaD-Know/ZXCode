@@ -100,13 +100,13 @@ public struct AssetBrowserView: View {
         }
         .frame(minWidth: 760, minHeight: 540)
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.image, .pdf, .audio, .movie, .font, .json, .xml]) { result in
-            if case .success(let urls) = result, let src = urls.first, let root = projectManager.activeProject?.rootURL {
+            if case .success(let src) = result, let root = projectManager.activeProject?.rootURL {
                 _ = try? assetManager.importAsset(from: src, into: root.appendingPathComponent("Assets"), projectManager: projectManager)
                 assetManager.scanAssets(in: root, indexedFiles: projectManager.allIndexedFiles)
             }
         }
         .fileImporter(isPresented: $showAppIconPicker, allowedContentTypes: [.png]) { result in
-            if case .success(let urls) = result, let img = urls.first, let cat = assetManager.catalogFolders.first {
+            if case .success(let img) = result, let cat = assetManager.catalogFolders.first {
                 try? assetManager.updateAppIcon(from: img, in: cat, projectManager: projectManager)
                 assetManager.scanAssets(in: projectManager.activeProject?.rootURL, indexedFiles: projectManager.allIndexedFiles)
             }
