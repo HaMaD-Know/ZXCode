@@ -230,7 +230,7 @@ private indirect enum CppExpr {
     case call(String, [CppExpr])
     case memberAccess(CppExpr, String)
     case memberCall(CppExpr, String, [CppExpr])
-    case subscript(CppExpr, CppExpr)
+    case indexAccess(CppExpr, CppExpr)
 }
 
 private indirect enum CppStmt {
@@ -552,7 +552,7 @@ private final class CppParser {
                 pos += 1
                 let idxExpr = try parseExpr()
                 try expectPunct("]")
-                e = .subscript(e, idxExpr)
+                e = .indexAccess(e, idxExpr)
             } else if current.kind == .op("++") {
                 pos += 1
                 if case .ident(let name) = e {
@@ -829,7 +829,7 @@ private final class CppRuntime {
                 return ret
             }
             return .void
-        case .subscript(let target, let idxExpr):
+        case .indexAccess(let target, let idxExpr):
             let arr = try eval(target, scope: &scope, selfObj: selfObj)
             let idx = try eval(idxExpr, scope: &scope, selfObj: selfObj).asInt
             if case .array(let items) = arr, idx >= 0 && idx < items.count {

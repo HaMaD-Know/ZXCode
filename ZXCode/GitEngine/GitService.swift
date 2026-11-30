@@ -230,7 +230,9 @@ public final class GitService: ObservableObject {
               let headCommit = try repo.HEAD.target as? Commit else {
             throw NSError(domain: "ZXCode.Git", code: 3, userInfo: [NSLocalizedDescriptionKey: "Unable to resolve commits for merge."])
         }
-        let diff = try repo.diff(from: headCommit.tree, to: targetCommit.tree)
+        let headTree = try headCommit.tree
+        let targetTree = try targetCommit.tree
+        let diff = try repo.diff(from: headTree, to: targetTree)
         if diff.changes.isEmpty {
             lastMessage = "Already up to date with '\(sourceBranchName)'."
             return
@@ -238,7 +240,6 @@ public final class GitService: ObservableObject {
 
         // Apply non-conflicting incoming changes or generate conflict markers if local working tree modified same file
         let modifiedPaths = Set(statusItems.map(\.path))
-        let targetTree = try targetCommit.tree
         var conflictCount = 0
 
         for delta in diff.changes {
@@ -247,7 +248,7 @@ public final class GitService: ObservableObject {
             if modifiedPaths.contains(path), FileManager.default.fileExists(atPath: fileURL.path),
                let localText = try? String(contentsOf: fileURL, encoding: .utf8),
                let entry = targetTree.entries.first(where: { $0.name == URL(fileURLWithPath: path).lastPathComponent }),
-               let blob = try? entry.object as? Blob,
+               let blob: Blob = try? repo.show(id: entry.id),
                let incomingText = String(data: blob.content, encoding: .utf8) {
                 let merged = """
                 <<<<<<< HEAD (\(currentBranchName))

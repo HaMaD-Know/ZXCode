@@ -89,14 +89,11 @@ public final class DebuggerEngine: ObservableObject, PythonDebuggerHook {
     // MARK: - PythonDebuggerHook (Real Breakpoint & Variable Pause)
 
     public nonisolated func onStatement(snapshot: PythonDebugSnapshot) async -> Bool {
-        await MainActor.run {
+        let shouldPause = await MainActor.run {
             let path = snapshot.fileURL.standardizedFileURL.path
-            let hitBP = breakpoints.contains { $0.isEnabled && $0.filePath == path && $0.line == snapshot.line }
-            guard hitBP || stepMode else {
-                return true
-            }
-            return nil as Bool?
-        } ?? true
+            return self.breakpoints.contains { $0.isEnabled && $0.filePath == path && $0.line == snapshot.line } || self.stepMode
+        }
+        guard shouldPause else { return true }
 
         // If we need to pause, enter continuation on MainActor
         return await withCheckedContinuation { continuation in

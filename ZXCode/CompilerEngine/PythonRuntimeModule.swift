@@ -301,7 +301,7 @@ private indirect enum PyExpr {
     case binary(String, PyExpr, PyExpr)
     case call(PyExpr, [PyExpr], [(String, PyExpr)])
     case member(PyExpr, String)
-    case subscript(PyExpr, PyExpr)
+    case indexAccess(PyExpr, PyExpr)
     case lambda([String], PyExpr)
 }
 
@@ -589,7 +589,7 @@ private final class PyParser {
                 pos += 1
                 let idxExpr = try parseExpr()
                 try expectPunct("]")
-                e = .subscript(e, idxExpr)
+                e = .indexAccess(e, idxExpr)
             } else {
                 break
             }
@@ -943,7 +943,7 @@ private final class PyVM {
             } else if case .member(let objExpr, let attr) = target,
                       case .instance(_, let attrs) = try await evalExpr(objExpr, scope: scope) {
                 attrs.map[attr] = newVal
-            } else if case .subscript(let arrExpr, let idxExpr) = target,
+            } else if case .indexAccess(let arrExpr, let idxExpr) = target,
                       case .list(let items) = try await evalExpr(arrExpr, scope: scope),
                       case .int(let idx) = try await evalExpr(idxExpr, scope: scope),
                       idx >= 0 && idx < items.count {
@@ -1110,7 +1110,7 @@ private final class PyVM {
                 return .none
             default: return .none
             }
-        case .subscript(let target, let idxExpr):
+        case .indexAccess(let target, let idxExpr):
             let obj = try await evalExpr(target, scope: scope)
             let idx = try await evalExpr(idxExpr, scope: scope)
             if case .list(let items) = obj, case .int(let rawIdx) = idx {
