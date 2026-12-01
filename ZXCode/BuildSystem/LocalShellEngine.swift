@@ -179,14 +179,13 @@ public final class LocalShellEngine: ObservableObject {
         case "find", "tree":
             let filter = args.first
             var results: [String] = []
-            if let enumerator = fm.enumerator(at: currentDirectory, includingPropertiesForKeys: nil) {
-                for case let url as URL in enumerator {
-                    let rel = relativePath(for: url)
-                    if rel.contains("/.git/") { continue }
-                    if let filter, !url.lastPathComponent.localizedCaseInsensitiveContains(filter) { continue }
-                    results.append(rel)
-                    if results.count >= 200 { break }
-                }
+            let urls = (fm.enumerator(at: currentDirectory, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
+            for url in urls {
+                let rel = relativePath(for: url)
+                if rel.contains("/.git/") { continue }
+                if let filter, !url.lastPathComponent.localizedCaseInsensitiveContains(filter) { continue }
+                results.append(rel)
+                if results.count >= 200 { break }
             }
             return ShellCommandOutput(text: results.joined(separator: "\n"))
         case "grep":
